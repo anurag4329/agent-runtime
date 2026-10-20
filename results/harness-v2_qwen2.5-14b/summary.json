@@ -1,0 +1,185 @@
+{
+  "summary": {
+    "model": "qwen2.5:14b-instruct",
+    "sandbox": "docker",
+    "max_steps": 20,
+    "tasks": 6,
+    "solved": 6,
+    "solve_rate": 1.0,
+    "outcomes": {
+      "success": 6
+    },
+    "mean_actions_when_solved": 11.0,
+    "tool_error_rate": 0.197,
+    "localised_before_editing": 6,
+    "seconds_total": 380.6,
+    "tokens_total": 105875
+  },
+  "tasks": [
+    {
+      "task": "page-count",
+      "success": true,
+      "outcome": "success",
+      "finished": true,
+      "stop_reason": "finished",
+      "attempts": 1,
+      "actions": 9,
+      "tool_errors": 0,
+      "text_only_turns": 0,
+      "tool_calls_in_text": 0,
+      "test_runs": 2,
+      "read_buggy_file_before_editing": true,
+      "edited_files": [
+        "ledger/paginate.py"
+      ],
+      "tools": {
+        "search": 3,
+        "read_file": 2,
+        "replace_in_file": 1,
+        "run_tests": 2,
+        "finish": 1
+      },
+      "seconds": 47.7,
+      "tokens": 12872,
+      "hints_used": 0
+    },
+    {
+      "task": "bankers-rounding",
+      "success": true,
+      "outcome": "success",
+      "finished": true,
+      "stop_reason": "finished",
+      "attempts": 1,
+      "actions": 17,
+      "tool_errors": 6,
+      "text_only_turns": 0,
+      "tool_calls_in_text": 1,
+      "test_runs": 3,
+      "read_buggy_file_before_editing": true,
+      "edited_files": [
+        "ledger/money.py"
+      ],
+      "tools": {
+        "list_files": 2,
+        "search": 5,
+        "read_file": 3,
+        "replace_in_file": 3,
+        "run_tests": 3,
+        "finish": 1
+      },
+      "seconds": 79.4,
+      "tokens": 22368,
+      "hints_used": 0
+    },
+    {
+      "task": "split-remainder",
+      "success": true,
+      "outcome": "success",
+      "finished": true,
+      "stop_reason": "finished",
+      "attempts": 1,
+      "actions": 6,
+      "tool_errors": 1,
+      "text_only_turns": 0,
+      "tool_calls_in_text": 0,
+      "test_runs": 1,
+      "read_buggy_file_before_editing": true,
+      "edited_files": [
+        "ledger/tax.py"
+      ],
+      "tools": {
+        "search": 1,
+        "read_file": 1,
+        "replace_in_file": 2,
+        "run_tests": 1,
+        "finish": 1
+      },
+      "seconds": 51.4,
+      "tokens": 10100,
+      "hints_used": 0
+    },
+    {
+      "task": "paren-negative",
+      "success": true,
+      "outcome": "success",
+      "finished": true,
+      "stop_reason": "finished",
+      "attempts": 1,
+      "actions": 13,
+      "tool_errors": 5,
+      "text_only_turns": 0,
+      "tool_calls_in_text": 0,
+      "test_runs": 1,
+      "read_buggy_file_before_editing": true,
+      "edited_files": [
+        "ledger/money.py"
+      ],
+      "tools": {
+        "search": 2,
+        "list_files": 5,
+        "read_file": 2,
+        "replace_in_file": 2,
+        "run_tests": 1,
+        "finish": 1
+      },
+      "seconds": 86.3,
+      "tokens": 21465,
+      "hints_used": 0
+    },
+    {
+      "task": "slug-dashes",
+      "success": true,
+      "outcome": "success",
+      "finished": true,
+      "stop_reason": "finished",
+      "attempts": 1,
+      "actions": 13,
+      "tool_errors": 0,
+      "text_only_turns": 1,
+      "tool_calls_in_text": 0,
+      "test_runs": 1,
+      "read_buggy_file_before_editing": true,
+      "edited_files": [
+        "ledger/text.py"
+      ],
+      "tools": {
+        "search": 4,
+        "list_files": 2,
+        "read_file": 3,
+        "replace_in_file": 1,
+        "run_tests": 1,
+        "finish": 1
+      },
+      "seconds": 72.0,
+      "tokens": 28760,
+      "hints_used": 0
+    },
+    {
+      "task": "business-days-inclusive",
+      "success": true,
+      "outcome": "success",
+      "finished": true,
+      "stop_reason": "finished",
+      "attempts": 1,
+      "actions": 8,
+      "tool_errors": 1,
+      "text_only_turns": 0,
+      "tool_calls_in_text": 0,
+      "test_runs": 2,
+      "read_buggy_file_before_editing": true,
+      "edited_files": [
+        "ledger/dates.py"
+      ],
+      "tools": {
+        "search": 3,
+        "read_file": 1,
+        "replace_in_file": 1,
+        "run_tests": 2,
+        "finish": 1
+      },
+      "seconds": 43.8,
+      "tokens": 10310,
+      "hints_used": 0
+    }
+  ]
+}

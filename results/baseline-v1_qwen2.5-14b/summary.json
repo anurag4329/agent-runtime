@@ -1,0 +1,181 @@
+{
+  "summary": {
+    "model": "qwen2.5:14b-instruct",
+    "sandbox": "docker",
+    "max_steps": 20,
+    "tasks": 6,
+    "solved": 4,
+    "solve_rate": 0.667,
+    "outcomes": {
+      "success": 4,
+      "edit_rejected": 1,
+      "wrong_fix": 1
+    },
+    "mean_actions_when_solved": 6.0,
+    "tool_error_rate": 0.185,
+    "localised_before_editing": 6,
+    "seconds_total": 619.7,
+    "tokens_total": 136467
+  },
+  "tasks": [
+    {
+      "task": "page-offset",
+      "success": true,
+      "outcome": "success",
+      "finished": true,
+      "stop_reason": "finished",
+      "attempts": 1,
+      "actions": 5,
+      "tool_errors": 0,
+      "text_only_turns": 0,
+      "tool_calls_in_text": 0,
+      "test_runs": 1,
+      "read_buggy_file_before_editing": true,
+      "edited_files": [
+        "ledger/paginate.py"
+      ],
+      "tools": {
+        "search": 1,
+        "read_file": 1,
+        "replace_in_file": 1,
+        "run_tests": 1,
+        "finish": 1
+      },
+      "seconds": 30.6,
+      "tokens": 8161,
+      "hints_used": 0
+    },
+    {
+      "task": "bankers-rounding",
+      "success": false,
+      "outcome": "edit_rejected",
+      "finished": false,
+      "stop_reason": "budget",
+      "attempts": 1,
+      "actions": 21,
+      "tool_errors": 7,
+      "text_only_turns": 0,
+      "tool_calls_in_text": 0,
+      "test_runs": 5,
+      "read_buggy_file_before_editing": true,
+      "edited_files": [],
+      "tools": {
+        "list_files": 3,
+        "search": 5,
+        "read_file": 3,
+        "replace_in_file": 5,
+        "run_tests": 5
+      },
+      "seconds": 92.4,
+      "tokens": 35054,
+      "hints_used": 0
+    },
+    {
+      "task": "split-remainder",
+      "success": false,
+      "outcome": "wrong_fix",
+      "finished": false,
+      "stop_reason": "budget",
+      "attempts": 1,
+      "actions": 20,
+      "tool_errors": 5,
+      "text_only_turns": 1,
+      "tool_calls_in_text": 0,
+      "test_runs": 6,
+      "read_buggy_file_before_editing": true,
+      "edited_files": [
+        "ledger/tax.py"
+      ],
+      "tools": {
+        "search": 1,
+        "read_file": 6,
+        "replace_in_file": 6,
+        "run_tests": 6
+      },
+      "seconds": 361.5,
+      "tokens": 65951,
+      "hints_used": 0
+    },
+    {
+      "task": "month-end",
+      "success": true,
+      "outcome": "success",
+      "finished": true,
+      "stop_reason": "finished",
+      "attempts": 1,
+      "actions": 6,
+      "tool_errors": 0,
+      "text_only_turns": 0,
+      "tool_calls_in_text": 1,
+      "test_runs": 2,
+      "read_buggy_file_before_editing": true,
+      "edited_files": [
+        "ledger/dates.py"
+      ],
+      "tools": {
+        "search": 1,
+        "read_file": 1,
+        "replace_in_file": 1,
+        "run_tests": 2,
+        "finish": 1
+      },
+      "seconds": 46.5,
+      "tokens": 10597,
+      "hints_used": 0
+    },
+    {
+      "task": "discount-bounds",
+      "success": true,
+      "outcome": "success",
+      "finished": true,
+      "stop_reason": "finished",
+      "attempts": 1,
+      "actions": 6,
+      "tool_errors": 0,
+      "text_only_turns": 0,
+      "tool_calls_in_text": 0,
+      "test_runs": 1,
+      "read_buggy_file_before_editing": true,
+      "edited_files": [
+        "ledger/invoice.py"
+      ],
+      "tools": {
+        "search": 2,
+        "read_file": 1,
+        "replace_in_file": 1,
+        "run_tests": 1,
+        "finish": 1
+      },
+      "seconds": 39.1,
+      "tokens": 7503,
+      "hints_used": 0
+    },
+    {
+      "task": "truncate-overflow",
+      "success": true,
+      "outcome": "success",
+      "finished": true,
+      "stop_reason": "finished",
+      "attempts": 1,
+      "actions": 7,
+      "tool_errors": 0,
+      "text_only_turns": 0,
+      "tool_calls_in_text": 0,
+      "test_runs": 2,
+      "read_buggy_file_before_editing": true,
+      "edited_files": [
+        "ledger/text.py"
+      ],
+      "tools": {
+        "search": 2,
+        "read_file": 1,
+        "replace_in_file": 1,
+        "run_tests": 2,
+        "finish": 1
+      },
+      "seconds": 49.6,
+      "tokens": 9201,
+      "hints_used": 0
+    }
+  ]
+}
