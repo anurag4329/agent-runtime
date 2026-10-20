@@ -1,0 +1,97 @@
+# Seeded bugs for the ledger project. Each one is a small edit to correct code, plus an issue
+# written the way a user would report it: symptoms, not file names. `scripts/check_bugs.py`
+# verifies that the clean project passes, every bug breaks at least one test, and every
+# `find` string matches exactly once.
+
+- id: page-offset
+  issue: |
+    Pagination is broken: asking for page 1 with 10 per page returns items 11-20 instead of
+    the first ten items, and the last page of results is always empty.
+  edits:
+    - file: ledger/paginate.py
+      find: "start = (page - 1) * per_page"
+      replace: "start = page * per_page"
+
+- id: page-count
+  issue: |
+    total_pages(25, 10) returns 2, so the UI never shows the last 5 records. Exact
+    multiples like total_pages(20, 10) look fine.
+  edits:
+    - file: ledger/paginate.py
+      find: "return (count + per_page - 1) // per_page"
+      replace: "return count // per_page"
+
+- id: bankers-rounding
+  issue: |
+    Tax on 10.00 at 1.25% comes out as 0.12 but our accountants expect 0.13: half-cent
+    amounts should round up (away from zero), not to the nearest even cent.
+  edits:
+    - file: ledger/money.py
+      find: "from decimal import ROUND_HALF_UP, Decimal, InvalidOperation"
+      replace: "from decimal import ROUND_HALF_EVEN, Decimal, InvalidOperation"
+    - file: ledger/money.py
+      find: "return value.quantize(CENT, rounding=ROUND_HALF_UP)"
+      replace: "return value.quantize(CENT, rounding=ROUND_HALF_EVEN)"
+
+- id: split-remainder
+  issue: |
+    Splitting a 10.00 bill three ways gives [3.33, 3.33, 3.33] - one cent disappears. The
+    parts must always add up to the original total.
+  edits:
+    - file: ledger/tax.py
+      find: "return [(Decimal(base + (1 if i < remainder else 0)) * CENT) for i in range(parts)]"
+      replace: "return [(Decimal(base) * CENT) for i in range(parts)]"
+
+- id: month-end
+  issue: |
+    Scheduling a monthly invoice on January 31st crashes with "ValueError: day is out of
+    range for month" when computing the February date. It should land on the last day of February.
+  edits:
+    - file: ledger/dates.py
+      find: "day = min(d.day, calendar.monthrange(year, month)[1])"
+      replace: "day = d.day"
+
+- id: paren-negative
+  issue: |
+    Imported bank statements show refunds like "(12.00)" as +12.00 in our ledger. Accounting
+    notation in parentheses means a negative amount.
+  edits:
+    - file: ledger/money.py
+      find: "return -value if negative else value"
+      replace: "return value"
+
+- id: slug-dashes
+  issue: |
+    Invoice references generated from titles like "Invoice #42 -- March " end with a stray
+    dash ("invoice-42-march-"), which breaks our URL routing.
+  edits:
+    - file: ledger/text.py
+      find: "return slug.strip(\"-\")"
+      replace: "return slug.lstrip(\"-\")"
+
+- id: discount-bounds
+  issue: |
+    A support agent applied a 150% discount by mistake and the invoice total went negative.
+    Discounts outside 0-100 percent should be rejected with an error.
+  edits:
+    - file: ledger/invoice.py
+      find: "if not Decimal(\"0\") <= percent <= Decimal(\"100\"):"
+      replace: "if percent < Decimal(\"0\"):"
+
+- id: business-days-inclusive
+  issue: |
+    business_days_between(Monday June 3 2024, Monday June 10 2024) returns 6, but our SLA
+    counts five working days for that week: the end date should not be counted.
+  edits:
+    - file: ledger/dates.py
+      find: "while current < end:"
+      replace: "while current <= end:"
+
+- id: truncate-overflow
+  issue: |
+    truncate() is supposed to keep summaries within the character limit, but
+    truncate("x" * 50, 10) returns 11 characters, which overflows our fixed-width PDF column.
+  edits:
+    - file: ledger/text.py
+      find: "return text[: limit - len(ellipsis)] + ellipsis"
+      replace: "return text[:limit] + ellipsis"
