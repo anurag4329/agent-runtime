@@ -59,6 +59,7 @@ def trajectory_metrics(traj: Trajectory, task: Task) -> dict[str, Any]:
         "seconds": round(traj.seconds, 1),
         "tokens": traj.prompt_tokens + traj.completion_tokens,
         "hints_used": traj.hints_used,
+        "trace_id": traj.trace_id,
     }
 
 

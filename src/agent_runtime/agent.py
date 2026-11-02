@@ -18,8 +18,11 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
-from .llm import ChatModel
+from opentelemetry.trace import Status, StatusCode
+
+from .llm import ChatModel, Reply
 from .memory import Episode, FixMemory
+from .telemetry import current_trace_id, tracer
 from .tools import PROTECTED, SCHEMAS, ToolError, Workspace, dispatch, parse_arguments
 
 SYSTEM = """You are a careful software engineer fixing a bug in a Python repository.
@@ -60,6 +63,7 @@ class Trajectory:
     completion_tokens: int = 0
     seconds: float = 0.0
     hints_used: int = 0
+    trace_id: str | None = None
 
     def to_json(self) -> str:
         return json.dumps(asdict(self), indent=2)
@@ -73,6 +77,41 @@ class Agent:
         self.memory = memory
 
     def run(self, task_id: str, issue: str, ws: Workspace) -> Trajectory:
+        with tracer.start_as_current_span(f"agent.run {task_id}") as span:
+            span.set_attributes({"agent.task": task_id, "gen_ai.request.model": self.model.name})
+            traj = self._run(task_id, issue, ws)
+            traj.trace_id = current_trace_id()
+            span.set_attributes(
+                {
+                    "agent.success": traj.success,
+                    "agent.attempts": traj.attempts,
+                    "agent.stop_reason": traj.stop_reason,
+                    "agent.actions": sum(1 for s in traj.steps if s.kind in ("tool", "error", "text")),
+                    "agent.tool_errors": sum(1 for s in traj.steps if s.kind == "error"),
+                    "gen_ai.usage.input_tokens": traj.prompt_tokens,
+                    "gen_ai.usage.output_tokens": traj.completion_tokens,
+                }
+            )
+            if not traj.success:
+                span.set_status(Status(StatusCode.ERROR, traj.stop_reason))
+            return traj
+
+    def _chat(self, name: str, messages: list[dict[str, Any]], tools: list[dict[str, Any]] | None = None) -> Reply:
+        """One model call as a GenAI span: tokens, latency, and how the model answered."""
+        with tracer.start_as_current_span(name) as span:
+            span.set_attributes({"gen_ai.operation.name": "chat", "gen_ai.request.model": self.model.name})
+            reply = self.model.chat(messages, tools)
+            span.set_attributes(
+                {
+                    "gen_ai.usage.input_tokens": reply.prompt_tokens,
+                    "gen_ai.usage.output_tokens": reply.completion_tokens,
+                    "agent.tool_calls": len(reply.tool_calls),
+                    "agent.tool_call_in_text": reply.text_tool_call,
+                }
+            )
+            return reply
+
+    def _run(self, task_id: str, issue: str, ws: Workspace) -> Trajectory:
         t0 = time.perf_counter()
         traj = Trajectory(task_id, self.model.name)
         protected_before = protected_digest(ws.root)
@@ -83,7 +122,7 @@ class Agent:
 
         # Plan: one call without tools, so the model commits to a hypothesis before acting.
         messages.append({"role": "user", "content": PLAN_PROMPT.format(issue=issue, hints=hint_text)})
-        reply = self.model.chat(messages)
+        reply = self._chat("agent.plan", messages)
         self._account(traj, reply)
         messages.append({"role": "assistant", "content": reply.content})
         traj.steps.append(Step(len(traj.steps) + 1, "plan", result=reply.content, seconds=reply.seconds))
@@ -93,7 +132,11 @@ class Agent:
             traj.attempts = attempt
             stop = self._loop(traj, messages, ws)
             traj.finished = traj.finished or stop == "finished"
-            run = ws.sandbox.run_tests(ws.root)
+            with tracer.start_as_current_span("agent.verify") as vspan:
+                run = ws.sandbox.run_tests(ws.root)
+                vspan.set_attributes({"agent.attempt": attempt, "tests.passed": run.passed, "tests.failed": run.failed})
+                if not run.ok:
+                    vspan.set_status(Status(StatusCode.ERROR, f"{run.failed} failed"))
             traj.steps.append(
                 Step(
                     len(traj.steps) + 1,
@@ -138,7 +181,7 @@ class Agent:
         nudged = False
         recent: list[str] = []
         while sum(1 for s in traj.steps if s.kind in ("tool", "error", "text")) < self.max_steps:
-            reply = self.model.chat(messages, SCHEMAS)
+            reply = self._chat("agent.llm", messages, SCHEMAS)
             self._account(traj, reply)
             if not reply.tool_calls:
                 traj.steps.append(Step(len(traj.steps) + 1, "text", result=reply.content[:500], seconds=reply.seconds))
@@ -170,18 +213,23 @@ class Agent:
             for c in reply.tool_calls:
                 t0 = time.perf_counter()
                 args: dict[str, Any] = {}
-                try:
-                    args = parse_arguments(c.arguments)
-                    if c.name == "finish":
-                        traj.steps.append(
-                            Step(len(traj.steps) + 1, "tool", "finish", args, "", 0.0, reply.text_tool_call)
-                        )
-                        messages.append({"role": "tool", "tool_call_id": c.id, "content": "ok"})
-                        return "finished"
-                    result = dispatch(ws, c.name, args)
-                    kind = "tool"
-                except ToolError as e:
-                    result, kind = f"ERROR: {e}", "error"
+                with tracer.start_as_current_span(f"tool {c.name}") as tspan:
+                    try:
+                        args = parse_arguments(c.arguments)
+                        tspan.set_attribute("tool.arguments", json.dumps(args)[:500])
+                        if c.name == "finish":
+                            traj.steps.append(
+                                Step(len(traj.steps) + 1, "tool", "finish", args, "", 0.0, reply.text_tool_call)
+                            )
+                            messages.append({"role": "tool", "tool_call_id": c.id, "content": "ok"})
+                            return "finished"
+                        result = dispatch(ws, c.name, args)
+                        kind = "tool"
+                    except ToolError as e:
+                        result, kind = f"ERROR: {e}", "error"
+                        tspan.set_status(Status(StatusCode.ERROR, str(e)))
+                        tspan.set_attribute("error.type", "ToolError")
+                    tspan.set_attribute("tool.result_chars", len(result))
                 signature = f"{c.name}:{json.dumps(args, sort_keys=True)}"
                 recent.append(signature)
                 if recent[-3:].count(signature) == 3:

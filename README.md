@@ -150,12 +150,43 @@ uv run agent check                                     # validate the seeded bug
 uv run agent run month-end                             # one task, prints the trajectory
 uv run agent bench --tasks page-count,slug-dashes      # resumable; writes results/<model>/
 uv run agent bench --memory results/memory.json        # with fix memory
-uv run pytest -q                                       # 28 tests; the agent loop is driven by a scripted model
+uv run pytest -q                                       # 31 tests; the agent loop is driven by a scripted model
 ```
 
 `LLM_BASE_URL` and `--model` select any OpenAI-compatible endpoint with tool calling: Ollama,
 llm-gateway (a separate repo), or a hosted model. `--sandbox local` runs the tests in a plain
 subprocess for development; it offers none of the isolation above.
+
+## Tracing
+
+With `OTEL_EXPORTER_OTLP_ENDPOINT` set, a run is one trace: `agent.run <task>` with the outcome
+and total tokens, `agent.plan` and one `agent.llm` span per model call (tokens, how many tool
+calls it made, whether it wrote the call as text), one `tool <name>` span per tool call with its
+arguments and an error status when the tool refused, and `agent.verify` with the test counts.
+Every model call carries a W3C `traceparent`, so through llm-gateway (a separate repo) the
+gateway's routing, fallback and upstream spans nest under each `agent.llm`. The trace id is
+saved in the trajectory and printed by `agent bench`.
+
+A real run of `month-end` through the gateway, 52 spans across the two services (the full
+tree, with the gateway's failed OpenAI attempts and the circuit breaker opening mid-run, is in
+llm-gateway's README):
+
+```
+agent.run month-end        40687 ms  success=True input_tokens=7938 output_tokens=752
+  agent.plan               12041 ms  input_tokens=169 output_tokens=143
+  agent.llm                 5278 ms  → tool search              4 ms
+  agent.llm                 6684 ms  → tool read_file           0 ms
+  agent.llm                 8083 ms  → tool replace_in_file     1 ms
+  agent.llm                 4325 ms  → tool run_tests         380 ms
+  agent.llm                 3574 ms  → tool finish
+  agent.verify               314 ms  passed=31 failed=0
+```
+
+98% of the run is inside model calls; the plan alone is 30%. The tools, including two
+sandboxed test runs, total under 700 ms. If this agent needs to be faster, the lever is the
+model and the prompt size (input tokens grow from 169 to 2,070 over the run as the transcript
+accumulates), not the harness. Tracing is a no-op when the variable is unset. Set `LLM_API_KEY`
+when the endpoint is llm-gateway.
 
 ## Design decisions and trade-offs
 
@@ -179,6 +210,7 @@ src/agent_runtime/
   tasks.py       seeded-bug tasks materialised into fresh workspaces
   evaluate.py    outcome classification and trajectory metrics
   cli.py         agent check | run | bench
+  telemetry.py   OpenTelemetry provider and traceparent injection
 bench/project/   the target library and its tests
 bench/bugs.yaml  10 seeded bugs with user-style issues
 sandbox/         Dockerfile for the test runner

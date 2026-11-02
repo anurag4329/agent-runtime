@@ -81,7 +81,8 @@ def cmd_bench(args: argparse.Namespace) -> int:
         traj = _run_one(task, args, memory)
         save(traj, out / "trajectories")
         m = trajectory_metrics(traj, task)
-        print(f"{m['outcome']} ({m['actions']} actions, {m['seconds']}s)", file=sys.stderr)
+        trace_note = f", trace {traj.trace_id}" if traj.trace_id else ""
+        print(f"{m['outcome']} ({m['actions']} actions, {m['seconds']}s{trace_note})", file=sys.stderr)
     rows = [trajectory_metrics(load(p), t) for t in all_tasks if (p := out / "trajectories" / f"{t.id}.json").exists()]
     summary = {"model": args.model, "sandbox": args.sandbox, "max_steps": args.max_steps, **summarize(rows)}
     (out / "summary.json").write_text(json.dumps({"summary": summary, "tasks": rows}, indent=2) + "\n")
@@ -112,6 +113,10 @@ def main(argv: list[str] | None = None) -> int:
         sp.add_argument("--keep", action="store_true", help="keep the workspace directory")
         sp.set_defaults(fn=fn)
     args = p.parse_args(argv)
+    from .telemetry import configure
+
+    if configure("agent-runtime") is not None:
+        print(f"tracing to {os.environ['OTEL_EXPORTER_OTLP_ENDPOINT']}", file=sys.stderr)
     return args.fn(args)
 
 

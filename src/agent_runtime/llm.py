@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import time
 from collections import deque
@@ -10,6 +11,8 @@ from dataclasses import dataclass, field
 from typing import Any, Protocol
 
 import httpx
+
+from .telemetry import trace_headers
 
 
 @dataclass
@@ -59,18 +62,22 @@ class OpenAIChat:
         model: str,
         base_url: str = "http://localhost:11434/v1",
         temperature: float = 0.0,
+        api_key: str | None = None,
         transport: httpx.BaseTransport | None = None,
     ) -> None:
         self.name = model
         self.temperature = temperature
-        self._http = httpx.Client(base_url=base_url.rstrip("/"), timeout=300, transport=transport)
+        # Ollama ignores the key; llm-gateway and hosted providers require one (LLM_API_KEY).
+        key = api_key if api_key is not None else os.environ.get("LLM_API_KEY")
+        headers = {"Authorization": f"Bearer {key}"} if key else {}
+        self._http = httpx.Client(base_url=base_url.rstrip("/"), headers=headers, timeout=300, transport=transport)
 
     def chat(self, messages: list[dict[str, Any]], tools: list[dict[str, Any]] | None = None) -> Reply:
         body: dict[str, Any] = {"model": self.name, "messages": messages, "temperature": self.temperature}
         if tools:
             body["tools"] = tools
         t0 = time.perf_counter()
-        r = self._http.post("/chat/completions", json=body)
+        r = self._http.post("/chat/completions", json=body, headers=trace_headers())
         r.raise_for_status()
         data = r.json()
         msg = data["choices"][0]["message"]
